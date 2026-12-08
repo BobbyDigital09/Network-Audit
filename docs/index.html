@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Network Security Audit</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Home Network Security Audit</h1>
+  <p>Using a Lenovo ThinkCentre M800 running Ubuntu as an always-on audit and DNS server</p>
+</header>
+<nav>
+  <a href="#overview">Overview</a><a href="#hardware">Hardware</a><a href="#inventory">Device Inventory</a>
+  <a href="#traffic">Traffic Analysis</a><a href="#pihole">Pi-hole Results</a><a href="#hardening">Hardening</a>
+  <a href="#automation">Automation</a><a href="#learned">What I Learned</a>
+</nav>
+<main>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>For this project I turned an older Lenovo ThinkCentre M800 into a small home server and used it to audit the security of my own home network. I took inventory of every device, scanned them for open ports, routed the whole network's DNS through Pi-hole for a week, studied what two devices talk to, hardened the router, and then scanned again to measure the difference. Finally, I wrote a script that watches for unknown devices joining the network.</p>
+  <p>All MAC addresses, Wi-Fi names and public IP addresses on this page have been hidden. Private addresses (192.168.x.x) are shown because they can't be reached from the internet.</p>
+</section>
+
+<section id="hardware">
+  <h2>Hardware Setup</h2>
+  <table>
+    <tr><th>Part</th><th>Details</th></tr>
+    <tr><td>Model</td><td>Lenovo ThinkCentre M800 (small form factor)</td></tr>
+    <tr><td>Processor</td><td class="todo">From <code>lscpu</code> (results/public/hardware/lscpu.txt)</td></tr>
+    <tr><td>Memory</td><td>DDR4 desktop RAM, 4 slots, up to 64&nbsp;GB. <span class="todo">Installed amount from <code>free -h</code></span></td></tr>
+    <tr><td>Storage</td><td class="todo">From <code>lsblk</code></td></tr>
+    <tr><td>Operating system</td><td>Ubuntu Desktop LTS, run headless over SSH</td></tr>
+  </table>
+  <p class="todo">Add your labeled photos of the inside of the case: save them in docs/img/ and add a &lt;figure&gt; for each.</p>
+  <!-- <figure><img src="img/inside.jpg" alt="Inside the ThinkCentre"><figcaption>CPU under heatsink, RAM slots, SSD, PSU</figcaption></figure> -->
+  <p>Setup steps: installed Ubuntu from USB (F12 boot menu), reserved a fixed IP address in the router, enabled SSH, and disabled sleep so the server stays up.</p>
+</section>
+
+<section id="inventory">
+  <h2>Device Inventory</h2>
+  <p>I found every device with <code>nmap -sn</code> and scanned each one for open ports and services with <code>nmap -sV</code>.</p>
+  <table>
+    <tr><th>IP</th><th>MAC (hidden)</th><th>Maker</th><th>What it is</th><th>Open ports</th></tr>
+    <tr class="todo"><td>192.168.1.1</td><td>XX:XX:XX:XX:XX:XX</td><td>router maker</td><td>Router</td><td>53, 80, 443</td></tr>
+  </table>
+  <p class="todo">Copy the rows from results/public/scans-before/device-table.csv.</p>
+</section>
+
+<section id="traffic">
+  <h2>Traffic Analysis</h2>
+  <p>I studied two devices using Pi-hole's query log, which records every domain each device looks up.</p>
+  <h3>Device 1: <span class="todo">e.g. smart TV</span></h3>
+  <table>
+    <tr><th>Domain</th><th>Category</th><th>What it's for</th><th>How often</th></tr>
+    <tr class="todo"><td>example.com</td><td>Service / Ads &amp; tracking / Analytics / Updates</td><td></td><td></td></tr>
+  </table>
+  <h3>Device 2: <span class="todo">e.g. phone</span></h3>
+  <table>
+    <tr><th>Domain</th><th>Category</th><th>What it's for</th><th>How often</th></tr>
+    <tr class="todo"><td>example.com</td><td></td><td></td><td></td></tr>
+  </table>
+  <p class="todo">Note anything surprising, like traffic while the device was idle.</p>
+</section>
+
+<section id="pihole">
+  <h2>Pi-hole Results (one week)</h2>
+  <div class="stats">
+    <div class="stat"><b class="todo">—</b>Total queries</div>
+    <div class="stat"><b class="todo">—</b>Percent blocked</div>
+    <div class="stat"><b class="todo">—</b>Devices using Pi-hole</div>
+  </div>
+  <h3>Top blocked domains</h3>
+  <ol class="todo"><li>…</li></ol>
+  <p class="todo">Add dashboard screenshots in docs/img/.</p>
+</section>
+
+<section id="hardening">
+  <h2>Hardening</h2>
+  <table>
+    <tr><th>Step</th><th>Result</th></tr>
+    <tr><td>Change router's default admin password</td><td class="todo">done / not supported</td></tr>
+    <tr><td>Update router firmware</td><td class="todo"></td></tr>
+    <tr><td>Wi-Fi on WPA2 or WPA3 with a strong password</td><td class="todo"></td></tr>
+    <tr><td>Turn off WPS</td><td class="todo"></td></tr>
+    <tr><td>Turn off UPnP</td><td class="todo"></td></tr>
+    <tr><td>Turn off remote administration</td><td class="todo"></td></tr>
+    <tr><td>Move smart devices to the guest network</td><td class="todo"></td></tr>
+    <tr><td>Remove unneeded port forwarding</td><td class="todo"></td></tr>
+    <tr><td>Update computers and phones</td><td class="todo"></td></tr>
+  </table>
+  <h3>Before and after</h3>
+  <p class="todo">Paste the table from results/public/before-after.md (made by scripts/07-compare.sh).</p>
+</section>
+
+<section id="automation">
+  <h2>Automation: New-Device Alert</h2>
+  <p>This script runs every 15 minutes from root's crontab. It scans the network and logs any MAC address that isn't on my list of trusted devices.</p>
+<pre><code>#!/bin/bash
+# new-device-alert.sh - logs any device that isn't on the known list
+NETWORK="192.168.1.0/24"
+DIR="/opt/netwatch"
+KNOWN="$DIR/known_devices.txt"
+LOG="$DIR/alerts.log"
+
+CURRENT=$(nmap -sn "$NETWORK" | awk '/MAC Address:/{print $3}' | sort -u)
+
+for mac in $CURRENT; do
+    if ! grep -qi "$mac" "$KNOWN"; then
+        echo "$(date '+%Y-%m-%d %H:%M') NEW DEVICE: $mac" &gt;&gt; "$LOG"
+    fi
+done</code></pre>
+<pre><code>*/15 * * * * /opt/netwatch/new-device-alert.sh</code></pre>
+  <p class="todo">Add the log entry from your test (with the MAC hidden).</p>
+</section>
+
+<section id="learned">
+  <h2>What I Learned</h2>
+  <p class="todo">A few paragraphs in your own words: what surprised you, which devices were the chattiest, what hardening changed, and what you'd do next (for example a WireGuard VPN).</p>
+</section>
+
+</main>
+<footer>Home Network Security Audit · Final Project</footer>
+</body>
+</html>
