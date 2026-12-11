@@ -2,7 +2,7 @@
 
 Final project: a security audit of a home network using a Lenovo ThinkCentre M800 running Ubuntu as an always-on audit and DNS server.
 
-The written report is in [`docs/`](docs/index.html) and is published with GitHub Pages.
+The written report is in [`docs/`](docs/index.html) and is published with GitHub Pages. The school server version of the report is [`docs/school.html`](docs/school.html).
 
 ## What's in this repo
 
