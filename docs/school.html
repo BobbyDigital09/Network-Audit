@@ -95,7 +95,10 @@ diff &lt;(cat "$BASELINE") &lt;(echo "$NOW") | while read -r sign rest; do
 done
 echo "$NOW" &gt; "$BASELINE"</code></pre>
 <pre><code>*/15 * * * * $HOME/.portwatch/port-watch.sh</code></pre>
-  <p class="todo">Add the log entry from your test (open a port with <code>python3 -m http.server 8765</code> in a second window, run the script, then <code>cat ~/.portwatch/alerts.log</code>).</p>
+  <h3>Testing it</h3>
+  <p>To test the alert, I opened a temporary web server on an unused port in a second SSH window with <code>python3 -m http.server 8765</code>, then ran the script by hand. It caught the new port right away:</p>
+<pre><code>2026-12-11 01:44 NEW PORT OPENED: tcp 0.0.0.0:8765</code></pre>
+  <p>The <code>0.0.0.0</code> in the alert shows the test server was reachable from the network, which is exactly the kind of change an administrator would want to know about.</p>
 </section>
 
 <section id="findings">
@@ -111,8 +114,8 @@ echo "$NOW" &gt; "$BASELINE"</code></pre>
 
 <section id="learned">
   <h2>What I Learned</h2>
-  <p class="todo">A few paragraphs in your own words: auditing without admin rights, how ss and /dev/tcp replace nmap, what 0.0.0.0 vs 127.0.0.1 means, why outgoing port 22 was blocked and how GitHub's port 443 worked around it, and setting up SSH keys.</p>
-</section>
+  <p>The biggest lesson was that a security audit doesn't need administrator access. Without <code>sudo</code> or nmap, I found that Linux already includes most of what I needed. <code>ss</code> lists every listening port, bash can test whether a port accepts connections through its built-in <code>/dev/tcp</code> feature, and <code>stat</code>, <code>find</code>, <code>last</code> and <code>chage</code> cover file permissions, login history and password policy. I also learned to read what the results mean: a service on <code>0.0.0.0</code> can be reached from the network, while one on <code>127.0.0.1</code> can only be reached from the server itself. That one detail is the difference between a risk and a non-issue. Even the CPU information turned out to be useful, since two single-core "sockets" on a data-center Xeon showed me the server is a virtual machine.</p>
+  <p>The setup taught me as much as the audit. I set up an SSH key so I could download my project from GitHub without a password, and when the connection on port 22 timed out, I learned the school firewall blocks outgoing SSH. GitHub accepts SSH on port 443, the normal web port, which got around it. That experience also showed up in my results, since the port check against scanme.nmap.org was blocked the same way. I also learned to paste terminal commands one line at a time, after pasting several at once caused <code>ssh-keygen</code> to treat my next command as a file name. If I did this again, I would check outgoing firewall rules first, and ask whether the school allows students to view more of the SSH server's configuration, so I could audit settings like password login and login-attempt limits directly.</p></section>
 
 </main>
 <footer>School Linux Server Security Audit · Final Project</footer>
