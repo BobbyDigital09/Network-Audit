@@ -31,9 +31,14 @@
     <tr><td>Operating system</td><td>Ubuntu 24.04.5 LTS (long-term support, supported until 2029)</td></tr>
     <tr><td>SSH</td><td>OpenSSH 9.6p1 (Ubuntu-3ubuntu13.20), OpenSSL 3.0.13</td></tr>
     <tr><td>My access</td><td>Regular user, no sudo</td></tr>
-    <tr><td>CPU, memory, disk</td><td class="todo">From results/public/school/system-info.txt</td></tr>
+    <tr><td>Kernel</td><td>Linux 6.8.0-155-generic, x86_64</td></tr>
+    <tr><td>CPU</td><td>2 virtual CPUs, Intel Xeon Gold 6430</td></tr>
+    <tr><td>Memory</td><td>7.8 GiB RAM (1.1 GiB used, 6.7 GiB available) and 3.9 GiB swap (unused)</td></tr>
+    <tr><td>Disk</td><td>98 GB system disk, 22 GB used (23%), 72 GB free</td></tr>
+    <tr><td>Uptime</td><td>4 days, 14 hours when audited</td></tr>
   </table>
   <p>The SSH package version ends in <code>13.20</code>, which means Ubuntu's security updates are being applied. Running a supported LTS release with current patches is the most important protection a server has.</p>
+  <p>The CPU layout (2 sockets with 1 core each, on a data-center Xeon processor) shows this is a virtual machine running on a larger host server, not a physical computer. It has plenty of free memory and disk for a class server, and swap isn't being used at all, so it isn't under memory pressure.</p>
 </section>
 
 <section id="ports">
