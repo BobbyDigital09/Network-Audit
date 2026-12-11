@@ -18,6 +18,17 @@ The written report is in [`docs/`](docs/index.html) and is published with GitHub
 | `scripts/sanitize.sh` | Makes a public-safe copy of the results | 9 |
 | `docs/` | The GitHub Pages report | 9 |
 
+## Running it on the school server (no sudo)
+
+If you're doing the project on the school's Linux server instead of your own computer, use the scripts in [`school/`](school/README.md). They don't need `sudo` or nmap, and only test the server itself and `scanme.nmap.org`.
+
+```bash
+git clone git@github.com:BobbyDigital09/network-audit.git
+cd network-audit
+./school/run-all.sh
+./school/install-port-watch.sh
+```
+
 ## Running it on the ThinkCentre
 
 ```bash
