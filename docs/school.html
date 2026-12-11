@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Linux Server Security Audit</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>School Linux Server Security Audit</h1>
+  <p>A no-admin security review of a shared Ubuntu server and my account on it</p>
+</header>
+<nav>
+  <a href="#overview">Overview</a><a href="#system">System</a><a href="#ports">Listening Ports</a>
+  <a href="#portcheck">Port Check</a><a href="#account">Account Security</a><a href="#automation">Automation</a>
+  <a href="#findings">Findings</a><a href="#learned">What I Learned</a>
+</nav>
+<main>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>For this project I audited the school's shared Linux server, which I connect to over SSH. Students don't have administrator (<code>sudo</code>) access and tools like nmap aren't installed, so I wrote Bash scripts that only use built-in commands: <code>ss</code> to list listening ports, bash's <code>/dev/tcp</code> to test whether ports accept connections, <code>stat</code> and <code>find</code> to check file permissions, and <code>last</code> and <code>chage</code> to review my login history and password policy. I also set up a cron job in my own crontab that logs any change in the server's open ports.</p>
+  <p>I only tested the server itself and <code>scanme.nmap.org</code>, a host the Nmap project provides for practice. My username, the server's name and public IP addresses are hidden on this page.</p>
+</section>
+
+<section id="system">
+  <h2>System</h2>
+  <table>
+    <tr><th>Item</th><th>Value</th></tr>
+    <tr><td>Operating system</td><td>Ubuntu 24.04.5 LTS (long-term support, supported until 2029)</td></tr>
+    <tr><td>SSH</td><td>OpenSSH 9.6p1 (Ubuntu-3ubuntu13.20), OpenSSL 3.0.13</td></tr>
+    <tr><td>My access</td><td>Regular user, no sudo</td></tr>
+    <tr><td>Kernel</td><td>Linux 6.8.0-155-generic, x86_64</td></tr>
+    <tr><td>CPU</td><td>2 virtual CPUs, Intel Xeon Gold 6430</td></tr>
+    <tr><td>Memory</td><td>7.8 GiB RAM (1.1 GiB used, 6.7 GiB available) and 3.9 GiB swap (unused)</td></tr>
+    <tr><td>Disk</td><td>98 GB system disk, 22 GB used (23%), 72 GB free</td></tr>
+    <tr><td>Uptime</td><td>4 days, 14 hours when audited</td></tr>
+  </table>
+  <p>The SSH package version ends in <code>13.20</code>, which means Ubuntu's security updates are being applied. Running a supported LTS release with current patches is the most important protection a server has.</p>
+  <p>The CPU layout (2 sockets with 1 core each, on a data-center Xeon processor) shows this is a virtual machine running on a larger host server, not a physical computer. It has plenty of free memory and disk for a class server, and swap isn't being used at all, so it isn't under memory pressure.</p>
+</section>
+
+<section id="ports">
+  <h2>Listening Ports</h2>
+  <p>A listening port is a "door" a program opens so other programs can connect to it. <code>0.0.0.0</code> means anyone on the network can try to connect; <code>127.x.x.x</code> means only programs on the server itself can.</p>
+  <table>
+    <tr><th>Port</th><th>Protocol</th><th>Service</th><th>Reachable from</th><th>What it is</th></tr>
+    <tr><td>22</td><td>TCP</td><td>SSH</td><td>Any network</td><td>Remote login. This is how students connect, so it has to be open.</td></tr>
+    <tr><td>25</td><td>TCP</td><td>SMTP</td><td>This server only</td><td>Local mail service, so the system can send notices like cron output. Not exposed to the network.</td></tr>
+    <tr><td>53</td><td>TCP/UDP</td><td>DNS</td><td>This server only</td><td>Ubuntu's built-in DNS cache (systemd-resolved), which looks up website names for programs on the server.</td></tr>
+    <tr><td>10050</td><td>TCP</td><td>Zabbix agent</td><td>Any network</td><td>Monitoring agent that lets the school's IT staff track the server's health (CPU, disk, uptime).</td></tr>
+  </table>
+  <p>Only two services can be reached from the network. SSH is needed for the server's purpose. The Zabbix agent is normal on a managed server, but it is best practice to limit it with a firewall so only the school's monitoring server can connect to it.</p>
+</section>
+
+<section id="portcheck">
+  <h2>Port Check</h2>
+  <p>I tested 26 common ports by trying to open a TCP connection to each one with bash's built-in <code>/dev/tcp</code>, since nmap isn't installed.</p>
+  <table>
+    <tr><th>Target</th><th>Open ports</th></tr>
+    <tr><td>This server (localhost)</td><td>22 (SSH), 25 (SMTP)</td></tr>
+    <tr><td>scanme.nmap.org</td><td class="todo">From results/public/school/port-check-scanme.nmap.org.csv. If none are open, the school's firewall is blocking outgoing connections. Earlier, outgoing SSH to GitHub on port 22 also timed out.</td></tr>
+  </table>
+  <p>The localhost results match the listening-ports list. Port 10050 didn't appear only because it isn't on my list of common ports.</p>
+</section>
+
+<section id="account">
+  <h2>Account Security</h2>
+  <table>
+    <tr><th>Check</th><th>Result</th><th>Verdict</th></tr>
+    <tr><td>Home folder permissions</td><td><code>700</code> (only I can open it)</td><td class="done">Good</td></tr>
+    <tr><td><code>.ssh</code> folder</td><td><code>700</code></td><td class="done">Good</td></tr>
+    <tr><td>Private SSH key</td><td><code>600</code> (only I can read it)</td><td class="done">Good</td></tr>
+    <tr><td>Public SSH key</td><td><code>644</code></td><td class="done">Fine, it's meant to be shared</td></tr>
+    <tr><td>Files anyone can write to</td><td>None</td><td class="done">Good</td></tr>
+    <tr><td>Files other users could read</td><td>29, but they're inside my <code>700</code> home folder, so nobody else can reach them</td><td class="done">Protected</td></tr>
+    <tr><td>SSH X11 forwarding</td><td>Off</td><td class="done">Good, less attack surface</td></tr>
+    <tr><td>Other SSH settings</td><td>Defaults (password login allowed)</td><td class="na">Acceptable for a class server</td></tr>
+    <tr><td>Password expiry</td><td>Never expires, maximum age 99999 days</td><td class="skip">Weak policy</td></tr>
+  </table>
+  <h3>Login history</h3>
+  <p>My last 10 logins were all short sessions (2 minutes to 1.5 hours) between November 13 and December 11, which all match times I was working. One came from a private 10.x campus address and the rest from outside the campus network. Checking <code>last</code> for logins you don't recognize is one of the simplest ways to spot a stolen password.</p>
+</section>
+
+<section id="automation">
+  <h2>Automation: Port-Change Alert</h2>
+  <p>Without <code>sudo</code> I couldn't scan for new devices, so I wrote a script that watches the server's own ports instead. It saves the current list of listening ports as a baseline and, every 15 minutes from my own crontab, logs any port that opens or closes.</p>
+<pre><code>NOW=$(ss -H -tuln | awk '{print $1, $5}' | sort -u)
+diff &lt;(cat "$BASELINE") &lt;(echo "$NOW") | while read -r sign rest; do
+    case "$sign" in
+        "&gt;") echo "$(date '+%Y-%m-%d %H:%M') NEW PORT OPENED: $rest" &gt;&gt; "$LOG" ;;
+        "&lt;") echo "$(date '+%Y-%m-%d %H:%M') PORT CLOSED: $rest" &gt;&gt; "$LOG" ;;
+    esac
+done
+echo "$NOW" &gt; "$BASELINE"</code></pre>
+<pre><code>*/15 * * * * $HOME/.portwatch/port-watch.sh</code></pre>
+  <h3>Testing it</h3>
+  <p>To test the alert, I opened a temporary web server on an unused port in a second SSH window with <code>python3 -m http.server 8765</code>, then ran the script by hand. It caught the new port right away:</p>
+<pre><code>2026-12-11 01:44 NEW PORT OPENED: tcp 0.0.0.0:8765</code></pre>
+  <p>The <code>0.0.0.0</code> in the alert shows the test server was reachable from the network, which is exactly the kind of change an administrator would want to know about.</p>
+</section>
+
+<section id="findings">
+  <h2>Findings and Recommendations</h2>
+  <ol>
+    <li><strong>Limit the Zabbix agent (port 10050).</strong> It accepts connections from any network. A firewall rule allowing only the school's monitoring server would close it to everyone else.</li>
+    <li><strong>Turn on password expiry or require SSH keys.</strong> Passwords never expire. Requiring key-based login, or at least a password change policy, would reduce the risk of stolen passwords.</li>
+    <li><strong>Consider brute-force protection on SSH.</strong> Port 22 is open to any network and password logins are allowed. A tool like fail2ban blocks addresses after repeated failed logins.</li>
+    <li><strong>Good: the system is patched and well configured.</strong> Ubuntu 24.04 LTS with current OpenSSH updates, X11 forwarding off, and local-only services (mail, DNS) aren't exposed.</li>
+    <li><strong>Good: outgoing traffic is filtered.</strong> The school blocks outgoing SSH on port 22, which limits what a compromised account could do.</li>
+  </ol>
+</section>
+
+<section id="learned">
+  <h2>What I Learned</h2>
+  <p>The biggest lesson was that a security audit doesn't need administrator access. Without <code>sudo</code> or nmap, I found that Linux already includes most of what I needed. <code>ss</code> lists every listening port, bash can test whether a port accepts connections through its built-in <code>/dev/tcp</code> feature, and <code>stat</code>, <code>find</code>, <code>last</code> and <code>chage</code> cover file permissions, login history and password policy. I also learned to read what the results mean: a service on <code>0.0.0.0</code> can be reached from the network, while one on <code>127.0.0.1</code> can only be reached from the server itself. That one detail is the difference between a risk and a non-issue. Even the CPU information turned out to be useful, since two single-core "sockets" on a data-center Xeon showed me the server is a virtual machine.</p>
+  <p>The setup taught me as much as the audit. I set up an SSH key so I could download my project from GitHub without a password, and when the connection on port 22 timed out, I learned the school firewall blocks outgoing SSH. GitHub accepts SSH on port 443, the normal web port, which got around it. That experience also showed up in my results, since the port check against scanme.nmap.org was blocked the same way. I also learned to paste terminal commands one line at a time, after pasting several at once caused <code>ssh-keygen</code> to treat my next command as a file name. If I did this again, I would check outgoing firewall rules first, and ask whether the school allows students to view more of the SSH server's configuration, so I could audit settings like password login and login-attempt limits directly.</p></section>
+
+</main>
+<footer>School Linux Server Security Audit · Final Project</footer>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 Final project: a security audit of a home network using a Lenovo ThinkCentre M800 running Ubuntu as an always-on audit and DNS server.
 
-The written report is in [`docs/`](docs/index.html) and is published with GitHub Pages.
+The written report is in [`docs/`](docs/index.html) and is published with GitHub Pages. The school server version of the report is [`docs/school.html`](docs/school.html).
 
 ## What's in this repo
 
@@ -17,6 +17,17 @@ The written report is in [`docs/`](docs/index.html) and is published with GitHub
 | `netwatch/install-netwatch.sh` | Installs the alert script and its 15-minute cron job | 8 |
 | `scripts/sanitize.sh` | Makes a public-safe copy of the results | 9 |
 | `docs/` | The GitHub Pages report | 9 |
+
+## Running it on the school server (no sudo)
+
+If you're doing the project on the school's Linux server instead of your own computer, use the scripts in [`school/`](school/README.md). They don't need `sudo` or nmap, and only test the server itself and `scanme.nmap.org`.
+
+```bash
+git clone git@github.com:BobbyDigital09/network-audit.git
+cd network-audit
+./school/run-all.sh
+./school/install-port-watch.sh
+```
 
 ## Running it on the ThinkCentre
 
